@@ -237,8 +237,9 @@
     $('#class-id').value = entry?.id || '';
     $('#class-subject').value = entry?.subjectId || state.subjects[0].id;
     const today = dateKey(new Date());
+    $('#class-date').max = today;
     const keys = weekKeys();
-    $('#class-date').value = entry?.date || (keys.includes(today) ? today : keys[0]);
+    $('#class-date').value = entry?.date || (keys.includes(today) ? today : (keys.find((key) => key <= today) || today));
     $('#class-time').value = entry?.time || '';
     $('#class-title').value = entry?.title || '';
     $('#class-status').value = entry?.status || 'attended';
@@ -262,6 +263,17 @@
   $('#next-week').addEventListener('click', () => { selectedWeek.setDate(selectedWeek.getDate() + 7); render(); });
   $('#this-week').addEventListener('click', () => { selectedWeek = mondayFor(new Date()); render(); });
 
+  $('#class-date').addEventListener('input', (event) => {
+    const dateInput = event.currentTarget;
+    const isFutureDate = dateInput.value > dateKey(new Date());
+    dateInput.setCustomValidity(isFutureDate ? 'Future dates are not allowed. Choose today or an earlier date.' : '');
+  });
+  $('#class-date').addEventListener('invalid', (event) => {
+    showToast(event.currentTarget.value > dateKey(new Date())
+      ? 'Future dates are not allowed. Choose today or an earlier date.'
+      : 'Please choose a class date.');
+  });
+
   $('#target-input').addEventListener('change', (event) => {
     const value = Number(event.target.value);
     if (!Number.isFinite(value) || value < 1 || value > 100) {
@@ -276,9 +288,17 @@
 
   elements.classForm.addEventListener('submit', (event) => {
     event.preventDefault();
+    const classDate = $('#class-date').value;
+    if (classDate > dateKey(new Date())) {
+      $('#class-date').setCustomValidity('Future dates are not allowed. Choose today or an earlier date.');
+      $('#class-date').reportValidity();
+      showToast('Future dates are not allowed. Choose today or an earlier date.');
+      return;
+    }
+    $('#class-date').setCustomValidity('');
     const id = $('#class-id').value;
     const entry = {
-      id: id || makeId(), subjectId: $('#class-subject').value, date: $('#class-date').value,
+      id: id || makeId(), subjectId: $('#class-subject').value, date: classDate,
       time: $('#class-time').value, title: $('#class-title').value.trim(), status: $('#class-status').value
     };
     if (id) {
@@ -290,7 +310,7 @@
     save();
     closeModal(elements.classModal);
     render();
-    showToast(id ? 'Class updated.' : 'Class added to your week.');
+    showToast(id ? 'Class updated.' : 'Successfully Entered');
   });
 
   elements.subjectForm.addEventListener('submit', (event) => {
